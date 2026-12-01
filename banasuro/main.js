@@ -34,7 +34,7 @@ const SYMBOLS = {
   [KURI]:{name:'栗',         img:'kuri'},
   [DONG]:{name:'どんぐり',   img:'dong'},
   [LEAF]:{name:'バナナの葉', img:'leaf'},
-  [KAWA]:{name:'バナナの皮', img:'kawa'}
+  [KAWA]:{name:'バナナ',     img:'banana'}
 };
 const art = k => `<img src="img/${SYMBOLS[k].img}.png" alt="">`;
 
@@ -64,11 +64,11 @@ const PAYLINE = { [RISU]:'risu', [KURI]:'kuri' };
 const TSUKKOMI = [
   '自分の顔見てから出直してこい',
   'その引きで勝てると思てるん？',
-  'いま皮しか出てへんけど、気づいてる？',
+  'さっきから1本も増えてへんで',
   'おれでも押せるで、そのボタン',
   '才能ないわ。愛嬌はあるけど',
   'そろそろ帰ったら？ バナナ減るだけやで',
-  'うわ、また皮や。才能か？',
+  'うわ、またバラバラ。才能か？',
   '念じてみ。たぶん意味ないけど'
 ];
 
@@ -550,7 +550,7 @@ function buildPayTable(){
     [art(KURI), '栗（スイカ）',           `🍌${CONFIG.pay.kuri}本`],
     [art(DONG), 'どんぐり（チェリー）',   `左リールのみ 🍌${CONFIG.pay.dong}本`],
     [art(LEAF), 'バナナの葉（リプレイ）', '再遊技'],
-    [art(KAWA), 'バナナの皮（ブランク）', 'ハズレ'],
+    [art(KAWA), 'バナナ（ブランク）',     'ハズレ'],
     ['<img src="img/dia.png" alt="">',
       `ダイヤモンドバナナ（${CONFIG.risu.stage3}連チャン）`,
       `🍌${CONFIG.pay.diamond.toLocaleString('ja-JP')}本`]
