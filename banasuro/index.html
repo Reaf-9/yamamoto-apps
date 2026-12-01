@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>バナスロ</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -35,7 +35,6 @@
       <div class="telop" id="telop"></div>
       <video class="bonusvid" id="bonusVid" src="img/bonus.mp4" muted playsinline preload="auto"></video>
       <div class="flash" id="flash"></div>
-      <div class="lamp" id="lamp"><img src="img/kuribana.png?v=8" alt=""><b>イクッッッ</b></div>
     </div>
 
     <!-- ステージ名 -->
@@ -61,6 +60,11 @@
     <div class="meter get">
       <span class="lbl">GET</span>
       <b class="seg" id="payout">0</b>
+      <!-- 告知ランプ。消灯時は真っ黒で何も出ない（ジャグラーのGOGO!ランプ相当）-->
+      <div class="lamp" id="lamp">
+        <img src="img/kuribana.png?v=9" alt="">
+        <b>イクッッッ</b>
+      </div>
     </div>
   </div>
 
@@ -88,6 +92,17 @@
 </div>
 
 <div class="rain" id="rain"></div>
+
+<!-- リスタイム -->
+<div class="ov bn" id="bonusView">
+  <div class="bn-rays"></div>
+  <div class="bn-head" id="bnHead">ビッグバナナ</div>
+  <div class="bn-gauge"><i id="bnBar"></i></div>
+  <div class="bn-num"><b id="bnGot">0</b> / <span id="bnMax">300</span>本</div>
+  <div class="bn-hit" id="bnHit"></div>
+  <button class="ovbtn bn-btn" id="bnBtn">連打</button>
+  <div class="bn-note">連打してバナナを取りきれ</div>
+</div>
 
 <!-- リスタイム -->
 <div class="ov rt" id="rtView">
@@ -126,8 +141,16 @@
     <tr><td>3枚</td><td>＋斜め2本の5ライン</td><td>本来の確率</td></tr>
   </table>
   <p class="note">本物のパチスロと同じで、1〜2枚掛けは当選確率が大きく落ちます。通常は3枚掛けで遊ぶ台です。</p>
+  <h2>告知ランプ</h2>
+  <p class="note">GETの枠が「イクッッッ」と光ったらボーナス確定です。ジャグラーと同じ完全告知で、光り方は4種類。通常の金色以外（ぼわっと点灯・文字だけ点灯・レインボー）が出たらビッグバナナ濃厚です。</p>
+  <table class="yk">
+    <tr><td>先告知</td><td>レバーON〜停止ボタン有効時に光る</td><td>25%</td></tr>
+    <tr><td>後告知</td><td>第3停止を離した瞬間に光る</td><td>75%</td></tr>
+  </table>
+  <p class="note">後告知の半分で告知音「ガコッ!」が鳴ります。</p>
   <h2>リールの止まり方</h2>
-  <p class="note">成立した役は必ず引き込むので、適当に押しても揃います。ハズレのときは中段がテンパイしません。中段で2つ揃ったら、ボーナスかチャンス目です。</p>
+  <p class="note">小役は必ず引き込むので、適当に押しても揃います。ハズレのときは中段がテンパイしません。中段で2つ揃ったら、ボーナスかチャンス目です。</p>
+  <p class="note">ボーナスだけは自分で目押しして揃えます。引き込みは実機と同じ4コマで、外した回数ぶん広がっていくので、目押しが苦手でも最長7ゲームで必ず揃います。揃えた瞬間に音源が変わってボーナスタイム。あとは連打でバナナ300本を取りきるだけです。</p>
   <h2>予告演出</h2>
   <table class="yk">
     <tr><td><i class="dot w"></i>顔出し</td><td>リスがちょこっと覗く</td><td>弱</td></tr>
@@ -151,6 +174,6 @@
   <button class="ovbtn" data-close>閉じる</button>
 </div>
 
-<script src="main.js?v=8"></script>
+<script src="main.js?v=9"></script>
 </body>
 </html>

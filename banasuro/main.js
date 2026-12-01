@@ -22,7 +22,29 @@ const CONFIG = {
   zenchouGames: 6,       // チャンス目のあと、予告が強くなるゲーム数
   tsukkomiEvery: 8,
   reelSpeed: 18,
-  revealWait: 2200        // ランプが光ってからボーナスに入るまで(ms)
+
+  /* 告知（ジャグラー準拠）
+     先告知25%：レバーON時／リール回転時／停止ボタン有効時
+     後告知75%：第3停止を離した瞬間。そのうち50%で告知音「ガコッ!」
+     通常点灯以外の光り方（プレミアム）はBIG濃厚 */
+  notice: {
+    saki: 0.25,
+    gako: 0.50,
+    premium: 0.09,       // BIG時のみ抽選。だからプレミア＝BIG濃厚になる
+    pull: 4,             // 引き込みコマ数（実機は最大4コマ滑り）
+    relief: 3            // 取りこぼし1回ごとに引き込みを広げるコマ数
+  },
+
+  /* ボーナスタイム（連打で枚数を取りきる）
+     実機のBBは枚数到達で終了。アイムジャグラーEX約252枚／
+     ニューアイム約336枚／ゴーゴージャグラー約312枚、消化は約20〜30G */
+  bonus: {
+    big: 300,                        // 取りきる総枚数（従来の一括払い出しと同額）
+    push: [15,15,15,15,15,20,20,30], // 1連打あたりの獲得（15枚役が基本）
+    autoIdle: 2600,                  // 放置したら自動で進む(ms)
+    aimAvg: 2                        // 揃えるまでの平均ゲーム数（目押しできる人）
+                                     // 目押しゼロで押した場合は平均4.3G・最長7G
+  }
 };
 
 /* ---- 図柄 ---- */
@@ -36,7 +58,7 @@ const SYMBOLS = {
   [LEAF]:{name:'バナナの葉', img:'leaf'},
   [KAWA]:{name:'バナナ',     img:'banana'}
 };
-const AV = '?v=8';   // 画像のキャッシュ更新用
+const AV = '?v=9';   // 画像のキャッシュ更新用
 const art = k => `<img src="img/${SYMBOLS[k].img}.png${AV}" alt="">`;
 
 /* 21コマ×3リール */
@@ -130,6 +152,8 @@ function simulate(spins, bet){
   for(let i=0;i<spins;i++){
     if(replay) replay=false; else inB += bet;
     const f = draw(bet);
+    /* ボーナスは揃えるまでBETを払い続けるので、その分を投入に足す */
+    if(f===B7||f===BNA) inB += bet*CONFIG.bonus.aimAvg;
     if(f===B7){ out+=CONFIG.pay.big; big++; }
     else if(f===BNA){ const rt=playRisuTime(); out+=rt.gain; bna++;
       if(rt.chain>=CONFIG.risu.stage3) dia++;
@@ -156,9 +180,14 @@ const BGM = (() => {
     rt:{ bpm:150, root:62, gain:.055,
       lead:[0,4,7,12, 11,9,7,9, 4,7,12,16, 14,12,9,7],
       bass:[-24,-17,-20,-12, -24,-17,-20,-15] },
-    bonus:{ bpm:168, root:65, gain:.06,
-      lead:[0,7,12,16, 19,16,12,7, 2,9,14,17, 21,17,14,9],
-      bass:[-24,-24,-19,-19, -22,-22,-17,-17] }
+    /* ボーナス中は行進曲っぽく。実機もボーナスで音源がガラッと変わる */
+    bonus:{ bpm:176, root:65, gain:.065,
+      lead:[0,0,4,4, 7,7,12,12, 9,9,7,7, 5,5,4,2],
+      bass:[-24,-17,-24,-17, -22,-15,-22,-15] },
+    /* プレミアム点灯で当てたときだけのボーナス音 */
+    premium:{ bpm:152, root:67, gain:.07,
+      lead:[0,4,7,12, 16,12,7,4, 2,5,9,14, 17,14,9,5],
+      bass:[-24,-24,-20,-20, -22,-22,-17,-17] }
   };
   let ac=null, timer=null, step=0, nextT=0, cur='normal', on=true;
   const mid = n => 440 * Math.pow(2,(n-69)/12);
@@ -217,6 +246,23 @@ function sfx(freq,dur,type,vol){
   }catch(e){}
 }
 
+/* 告知音「ガコッ!」——ノイズの打撃音＋低い余韻 */
+function gako(){
+  try{
+    if(!sfxAc) sfxAc=new (window.AudioContext||window.webkitAudioContext)();
+    if(sfxAc.state==='suspended') sfxAc.resume();
+    const t=sfxAc.currentTime, len=Math.floor(sfxAc.sampleRate*0.09);
+    const b=sfxAc.createBuffer(1,len,sfxAc.sampleRate), d=b.getChannelData(0);
+    for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
+    const s=sfxAc.createBufferSource(), g=sfxAc.createGain(), f=sfxAc.createBiquadFilter();
+    f.type='lowpass'; f.frequency.value=1500;
+    s.buffer=b; g.gain.value=0.3;
+    s.connect(f); f.connect(g); g.connect(sfxAc.destination); s.start(t);
+  }catch(e){}
+  sfx(150,.13,'square',.11);
+  setTimeout(()=>sfx(98,.2,'triangle',.1),45);
+}
+
 /* ============================================================
    画面
    ============================================================ */
@@ -227,18 +273,31 @@ const G = {
   banana: CONFIG.startBanana, payout: 0, bet: 3,
   spinning:false, locked:false, replay:false,
   flag:null, line:0, chance:false, zenchou:0,
-  lose:0, pending:null, revealTimer:null,
+  lose:0,
+  /* ボーナスの内部成立を持ち越す。told＝ランプが光って告知済みか */
+  held:null, told:false, pat:'normal', gakoNext:false, miss:0,
   reels:[{pos:0},{pos:0},{pos:0}], target:[null,null,null],
-  rt:null, bgm:true
+  rt:null, bn:null, bgm:true
 };
 const lineCount = () => CONFIG.bets[G.bet].lines;
 
-function save(){ try{ localStorage.setItem(SAVE, JSON.stringify({banana:G.banana,bgm:G.bgm,bet:G.bet})); }catch(e){} }
+/* 成立中のボーナスも保存する。リロードで確定ボーナスが消えたら腹が立つので */
+function save(){ try{ localStorage.setItem(SAVE, JSON.stringify({
+  banana:G.banana, bgm:G.bgm, bet:G.bet,
+  held:G.held, told:G.told, pat:G.pat, miss:G.miss, gakoNext:G.gakoNext
+})); }catch(e){} }
 function load(){ try{
   const d=JSON.parse(localStorage.getItem(SAVE)||'null');
   if(d){ if(typeof d.banana==='number') G.banana=d.banana;
          if(typeof d.bgm==='boolean') G.bgm=d.bgm;
-         if(d.bet===1||d.bet===2||d.bet===3) G.bet=d.bet; }
+         if(d.bet===1||d.bet===2||d.bet===3) G.bet=d.bet;
+         if(d.held==='BIG'||d.held==='RT'){
+           G.held=d.held;
+           G.told=!!d.told;
+           G.pat=d.pat||'normal';
+           G.miss=typeof d.miss==='number'?d.miss:0;
+           G.gakoNext=!!d.gakoNext;
+         } }
 }catch(e){} }
 
 function buildStrips(){
@@ -324,6 +383,25 @@ function mure(){
 }
 function cutin(){ const a=$('actorCutin'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
 
+/* ---- 告知ランプ ---- */
+const LAMP_PATS = ['moya','moji','rainbow'];
+/* 点灯パターン抽選。プレミアムはBIGのときだけ引くので、
+   実機と同じく「通常点灯以外ならBIG濃厚」になる */
+function pickLampPattern(kind){
+  if(kind!=='BIG') return 'normal';
+  if(Math.random() >= CONFIG.notice.premium) return 'normal';
+  const r=Math.random();
+  if(r<0.10) return 'rainbow';     // 最上位
+  if(r<0.52) return 'moji';
+  return 'moya';
+}
+function lampOn(pat){
+  const l=$('lamp');
+  l.className='lamp on'+(pat&&pat!=='normal'?' '+pat:'');
+  if(pat==='rainbow'){ [0,170,340,520].forEach((d,i)=>setTimeout(()=>sfx(880+i*220,.18,'sine',.08),d)); }
+}
+function lampOff(){ $('lamp').className='lamp'; }
+
 function playYokoku(lv){
   if(lv>=1){ peek(); sfx(640,.08); }
   if(lv>=2) setTimeout(()=>{ cross(); sfx(760,.09); },320);
@@ -407,11 +485,35 @@ function loseStop(r, wantTenpai){
   }
   return best ? best.p : mod(cur,N);
 }
+/* 目押し用。狙ったコマから window コマ以内にあれば引き込む。
+   届かなければ引き込めない＝取りこぼし。実機の4コマ滑りと同じ考え方。
+   どのラインで揃えてもよく、すでに止まったリールと矛盾しない位置を選ぶ。 */
+function aimStop(r, want, window){
+  const cur=Math.ceil(G.reels[r].pos), n=lineCount();
+  for(let s=0;s<=window;s++){
+    const p=mod(cur+s,N), W=win3(r,p);
+    for(let i=0;i<n;i++){
+      const L=LINES[i];
+      if(W[L.o[r]]!==want) continue;
+      let ok=true;
+      for(let j=0;j<3;j++){
+        if(j===r||G.target[j]===null) continue;
+        if(win3(j,G.target[j])[L.o[j]]!==want){ ok=false; break; }
+      }
+      if(ok) return p;
+    }
+  }
+  return mod(cur,N);
+}
+const aimWindow = () => Math.min(N, CONFIG.notice.pull + G.miss*CONFIG.notice.relief);
+
 function stopReel(r){
   if(!G.spinning||G.target[r]!==null) return;
   const row = LINES[G.line].o[r];
   let p;
-  if(G.flag===DONG)       p = (r===0) ? pullStop(r, DONG, row) : loseStop(r, false);
+  if(G.held && G.told)    p = aimStop(r, G.flag, aimWindow());   // 7を狙うゲーム
+  else if(G.held)         p = loseStop(r, false);                // 後告知待ち＝まだ揃えない
+  else if(G.flag===DONG)  p = (r===0) ? pullStop(r, DONG, row) : loseStop(r, false);
   else if(G.flag)         p = pullStop(r, G.flag, row);
   else                    p = loseStop(r, G.chance);
   G.target[r]=p;
@@ -426,9 +528,31 @@ function start(){
   if(G.spinning||G.locked) return;
   BGM.kick();
   if(G.replay){ G.replay=false; }
+  else if(G.held && G.banana<G.bet){ /* 消化中に尽きたら貸してやる */ }
   else { if(G.banana<G.bet) return; G.banana-=G.bet; }
   G.payout=0; save();
-  G.flag=draw(G.bet);
+
+  if(G.held){
+    /* 内部成立を持ち越し中。揃うまでボーナス図柄だけを狙う */
+    G.flag = G.held==='BIG' ? B7 : BNA;
+  }else{
+    G.flag=draw(G.bet);
+    if(G.flag===B7 || G.flag===BNA){
+      G.held = G.flag===B7 ? 'BIG' : 'RT';
+      G.pat  = pickLampPattern(G.held);
+      G.miss = 0;
+      if(Math.random() < CONFIG.notice.saki){
+        /* 先告知（25%）。レバーON／リール回転／停止ボタン有効時のどれかで光る */
+        G.told=true; G.gakoNext=false;
+        const when=[0,380,860][Math.floor(Math.random()*3)];
+        setTimeout(()=>{ if(G.held) lampOn(G.pat); }, when);
+      }else{
+        /* 後告知（75%）。第3停止を離した瞬間まで光らない */
+        G.told=false;
+        G.gakoNext = Math.random() < CONFIG.notice.gako;
+      }
+    }
+  }
   G.line=Math.floor(Math.random()*lineCount());
   G.chance = !G.flag && Math.random()<CONFIG.chanceme;
   if(G.zenchou>0) G.zenchou--;
@@ -437,7 +561,8 @@ function start(){
   drawLines(null);
   sfx(420,.07,'square',.05);
   ui();
-  playYokoku(pickYokoku(G.flag));
+  /* ランプが光っているゲームは予告を出さない（もう確定しているので無意味）*/
+  if(!(G.held && G.told)) playYokoku(pickYokoku(G.flag));
 }
 
 function finish(){
@@ -446,13 +571,28 @@ function finish(){
   const res=evalStops(stops, lineCount());
   drawLines(res.hits.length?res.hits:null);
 
+  /* ボーナス図柄が揃った＝消化開始 */
   if(res.bonus){
-    G.lose=0; G.locked=true; G.pending=res.bonus;
-    $('reels').classList.add('win');
-    $('lamp').classList.add('on');                 // ペカる
+    G.lose=0;
+    enterBonus(res.bonus);
+    ui();
+    return;
+  }
+
+  /* 後告知：第3停止を離した瞬間にペカる */
+  if(G.held && !G.told){
+    G.lose=0; G.told=true;
+    lampOn(G.pat);
+    if(G.gakoNext) gako();
     [0,140,280].forEach((d,i)=>setTimeout(()=>sfx(1046+i*130,.12,'square',.07),d));
-    G.revealTimer=setTimeout(reveal,CONFIG.revealWait);
-  } else if(res.coins>0 || res.replay){
+    setTimeout(()=>telop(G.held==='BIG'?'赤7を狙え':'BNAを狙え',true),420);
+  }
+  /* 告知済みなのに揃わなかった＝取りこぼし。次は引き込みが広がる */
+  else if(G.held && G.told){
+    G.lose=0; G.miss++;
+    telop('取りこぼし',true); sfx(360,.14,'triangle',.06);
+  }
+  else if(res.coins>0 || res.replay){
     G.lose=0;
     if(res.coins>0){ G.payout=res.coins; G.banana+=res.coins; save(); }
     if(res.replay) G.replay=true;
@@ -463,30 +603,82 @@ function finish(){
     if(G.chance){ G.zenchou=CONFIG.zenchouGames; telop('チャンス目',true); sfx(980,.2,'sawtooth',.07); }
     else if(G.lose%CONFIG.tsukkomiEvery===0) tsukkomi();
   }
+
+  /* 小役と同時に成立していた分はここで払っておく */
+  if(G.held && res.coins>0){ G.payout=res.coins; G.banana+=res.coins; save(); }
   ui(); checkEmpty();
 }
 
-function reveal(){
-  if(!G.pending) return;
-  clearTimeout(G.revealTimer);
-  $('lamp').classList.remove('on');
-  const kind=G.pending; G.pending=null;
+/* 揃えた瞬間。ここから先は確定でボーナスタイム */
+function enterBonus(kind){
+  const prem = G.pat && G.pat!=='normal';
+  G.held=null; G.told=false; G.gakoNext=false; G.miss=0;
+  G.locked=true;
+  $('reels').classList.add('win');
   flash();
+  [0,120,240,380].forEach((d,i)=>setTimeout(()=>sfx(784+i*170,.16,'square',.08),d));
   if(kind==='BIG'){
-    stage('bonus'); BGM.set('bonus');
-    playBonusMovie();
-    telop('ビッグバナナ');
-    G.payout=CONFIG.pay.big; G.banana+=CONFIG.pay.big; save();
-    rainBanana(42);
-    [0,180,340,520].forEach((d,i)=>setTimeout(()=>sfx(660+i*160,.2,'square',.07),d));
-    setTimeout(()=>{ stage(null); BGM.set('normal'); G.locked=false; ui(); checkEmpty(); },5200);
-  } else {
+    setTimeout(()=>{ lampOff(); startBonusTime(prem); }, 760);
+  }else{
     telop('リスタイム');
-    setTimeout(startRisuTime,900);
+    setTimeout(()=>{ lampOff(); startRisuTime(); }, 900);
   }
-  ui();
 }
-function checkEmpty(){ if(G.banana<1&&!G.rt&&!G.locked&&!G.replay) $('emptyView').classList.add('show'); }
+function checkEmpty(){ if(G.banana<1&&!G.rt&&!G.bn&&!G.locked&&!G.replay&&!G.held) $('emptyView').classList.add('show'); }
+
+/* ---- ボーナスタイム（連打で枚数を取りきる）---- */
+function startBonusTime(prem){
+  G.bn={got:0, max:CONFIG.bonus.big, prem:!!prem, idle:null};
+  G.locked=true;
+  stage('bonus'); BGM.set(prem?'premium':'bonus');
+  playBonusMovie();
+  $('bnHead').textContent = prem ? 'プレミアムバナナ' : 'ビッグバナナ';
+  $('bnMax').textContent  = G.bn.max;
+  $('bnBtn').disabled=false;
+  paintBN('');
+  $('bonusView').classList.add('show');
+  armBN();
+}
+function paintBN(hit){
+  const b=G.bn; if(!b) return;
+  $('bnGot').textContent=b.got;
+  $('bnBar').style.width=(b.got/b.max*100)+'%';
+  $('bnHit').textContent=hit;
+}
+/* 放置しても詰まらないように、しばらく触らなければ自動で進む */
+function armBN(){
+  const b=G.bn; if(!b) return;
+  clearTimeout(b.idle);
+  b.idle=setTimeout(bnPush, CONFIG.bonus.autoIdle);
+}
+function bnPush(){
+  const b=G.bn; if(!b || b.got>=b.max) return;
+  const P=CONFIG.bonus.push;
+  let pay=P[Math.floor(Math.random()*P.length)];
+  if(b.got+pay>b.max) pay=b.max-b.got;
+  b.got+=pay; G.banana+=pay; G.payout+=pay; save(); ui();
+  paintBN('+'+pay+'本');
+  sfx(880+Math.random()*300,.09,'square',.07);
+  if(pay>=30){ flash(); rainBanana(10); sfx(1320,.2,'sine',.08); }
+  else rainBanana(3);
+  if(b.got>=b.max){ clearTimeout(b.idle); $('bnBtn').disabled=true; setTimeout(endBonusTime,560); }
+  else armBN();
+}
+function endBonusTime(){
+  const b=G.bn; if(!b) return;
+  clearTimeout(b.idle);
+  rainBanana(40);
+  [0,180,340,520].forEach((d,i)=>setTimeout(()=>sfx(660+i*160,.2,'square',.07),d));
+  $('bnHit').textContent='ボーナス終了';
+  setTimeout(()=>{
+    $('bonusView').classList.remove('show');
+    $('bnBtn').disabled=false;
+    G.bn=null; G.locked=false;
+    stage(null); BGM.set('normal');
+    $('reels').classList.remove('win');
+    ui(); checkEmpty();
+  },1400);
+}
 
 /* ---- リスタイム ---- */
 function stageName(c){
@@ -565,6 +757,8 @@ BGM.init(G.bgm);
 $('bgmBtn').textContent = G.bgm ? 'BGM ON' : 'BGM OFF';
 G.reels.forEach(r=>r.pos=Math.floor(Math.random()*N));
 render(); drawLines(null); ui(); requestAnimationFrame(loop); checkEmpty();
+/* 告知済みのボーナスを持ち越していたら、ランプを点けたまま再開する */
+if(G.held && G.told){ lampOn(G.pat); telop(G.held==='BIG'?'赤7を狙え':'BNAを狙え',true); }
 
 $('bet').addEventListener('click', start);
 for(const b of [1,2,3]) $('bet'+b).addEventListener('click',()=>{
@@ -572,7 +766,7 @@ for(const b of [1,2,3]) $('bet'+b).addEventListener('click',()=>{
   G.bet=b; save(); drawLines(null); ui(); sfx(560+b*60,.06,'square',.05);
 });
 for(let i=0;i<3;i++) $('stop'+i).addEventListener('click',()=>stopReel(i));
-$('lamp').addEventListener('click', reveal);
+$('bnBtn').addEventListener('click', bnPush);
 $('rtBtn').addEventListener('click', rtRound);
 $('diaBtn').addEventListener('click',()=>{
   G.banana+=CONFIG.pay.diamond; G.payout+=CONFIG.pay.diamond; save();
