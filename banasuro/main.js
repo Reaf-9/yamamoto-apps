@@ -16,7 +16,7 @@ const CONFIG = {
   pay:  { big: 300, risuRound: 100, risu: 9, kuri: 10, dong: 3, diamond: 1000 },
   risu: { keep: 0.50, stage2: 2, stage3: 4 },
   gase: { lv1: 0.16, lv2: 0.045, lv3: 0.012 },
-  tsukkomiEvery: 10,
+  tsukkomiEvery: 8,
   reelSpeed: 18,
   revealWait: 3500
 };
@@ -43,9 +43,14 @@ const STRIPS = [
 const N = STRIPS[0].length;
 
 const TSUKKOMI = [
-  'むいてから出直してこい','まだ皮の段階やな','どんぐりでも拾っとけ',
-  'バナナは逃げへんから落ち着け','そろそろ本気出すわ、たぶん',
-  'おれの木の実、返して','今のはリールが悪い'
+  '自分の顔見てから出直してこい',
+  'その引きで勝てると思てるん？',
+  'いま皮しか出てへんけど、気づいてる？',
+  'おれでも押せるで、そのボタン',
+  '才能ないわ。愛嬌はあるけど',
+  'そろそろ帰ったら？ バナナ減るだけやで',
+  'うわ、また皮や。才能か？',
+  '念じてみ。たぶん意味ないけど'
 ];
 
 /* ============================================================
@@ -237,6 +242,12 @@ function mure(){
   setTimeout(()=>{ m.classList.remove('go'); m.innerHTML=''; },1900);
 }
 function cutin(){ const a=$('actorCutin'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
+function tsukkomi(){
+  const t=$('tsukkomi');
+  $('tkText').textContent = TSUKKOMI[Math.floor(Math.random()*TSUKKOMI.length)];
+  t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
+  sfx(520,.07,'square',.05); setTimeout(()=>sfx(430,.09,'square',.05),110);
+}
 
 function playYokoku(lv){
   if(lv>=1){ peek(); sfx(640,.08); }
@@ -343,7 +354,7 @@ function finish(){
     telop(`どんぐり ${CONFIG.pay.dong}本`,true); sfx(760,.1);
   } else {
     G.lose++;
-    if(G.lose%CONFIG.tsukkomiEvery===0){ peek(); telop(TSUKKOMI[Math.floor(Math.random()*TSUKKOMI.length)],true); }
+    if(G.lose%CONFIG.tsukkomiEvery===0) tsukkomi();
   }
   ui(); checkEmpty();
 }
@@ -375,7 +386,7 @@ function stageName(c){
   if(c>=CONFIG.risu.stage2) return 'キノコの谷';
   return '入口の森';
 }
-function startRisuTime(){ G.rt={chain:1}; G.locked=true; BGM.set('rt');
+function startRisuTime(){ G.rt={chain:1}; G.locked=true; BGM.set('rt'); $('lcd').classList.add('rtfast');
   $('rtView').classList.add('show'); paintRT(''); }
 function paintRT(got){
   const c=G.rt.chain;
@@ -398,7 +409,7 @@ function rtRound(){
   else { paintRT(`🍌${CONFIG.pay.risuRound}本`); setTimeout(endRT,800); }
 }
 function endRT(){
-  G.rt=null; G.locked=false; BGM.set('normal');
+  G.rt=null; G.locked=false; BGM.set('normal'); $('lcd').classList.remove('rtfast');
   $('rtView').classList.remove('show'); $('diaView').classList.remove('show');
   stage(null); stagetag('入口の森'); ui(); checkEmpty();
 }
