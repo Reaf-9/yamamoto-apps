@@ -47,7 +47,7 @@
         <div class="reel"><div class="strip" id="strip0"></div></div>
         <div class="reel"><div class="strip" id="strip1"></div></div>
         <div class="reel"><div class="strip" id="strip2"></div></div>
-        <div class="line"></div>
+        <div class="lines"><svg id="svgLines" viewBox="0 0 300 216" preserveAspectRatio="none"></svg></div>
       </div>
     </div>
   </div>
@@ -70,6 +70,12 @@
       <button class="sbtn" id="stop0" disabled><span></span></button>
       <button class="sbtn" id="stop1" disabled><span></span></button>
       <button class="sbtn" id="stop2" disabled><span></span></button>
+    </div>
+    <div class="betrow">
+      <button class="betsel" id="bet1">1</button>
+      <button class="betsel" id="bet2">2</button>
+      <button class="betsel on" id="bet3">3</button>
+      <span class="lineinfo" id="lineInfo">有効ライン 5本</span>
     </div>
     <button class="betbtn" id="bet">BET <b>3</b> &nbsp;/&nbsp; START</button>
   </div>
@@ -113,6 +119,15 @@
 <div class="ov sheet" id="helpView">
   <h2>図柄と配当</h2>
   <table id="payTable"></table>
+  <h2>BETと有効ライン</h2>
+  <table class="yk">
+    <tr><td>1枚</td><td>中段の1ライン</td><td>当たりにくい</td></tr>
+    <tr><td>2枚</td><td>上段・中段・下段の3ライン</td><td>やや不利</td></tr>
+    <tr><td>3枚</td><td>＋斜め2本の5ライン</td><td>本来の確率</td></tr>
+  </table>
+  <p class="note">本物のパチスロと同じで、1〜2枚掛けは当選確率が大きく落ちます。通常は3枚掛けで遊ぶ台です。</p>
+  <h2>リールの止まり方</h2>
+  <p class="note">成立した役は必ず引き込むので、適当に押しても揃います。ハズレのときは中段がテンパイしません。中段で2つ揃ったら、ボーナスかチャンス目です。</p>
   <h2>予告演出</h2>
   <table class="yk">
     <tr><td><i class="dot w"></i>顔出し</td><td>リスがちょこっと覗く</td><td>弱</td></tr>

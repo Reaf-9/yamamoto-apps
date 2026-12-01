@@ -1,21 +1,25 @@
 /* ============================================================
    バナスロ main.js
    数値はすべて CONFIG に集約。ここだけ触れば調整できる。
-   図柄構成は一般的なAタイプに合わせた7種：
-     バナナ7（赤7）/ BNA（BAR）/ リス（ベル）/ 栗（スイカ）
-     どんぐり（チェリー・左リールのみ）/ バナナの葉（リプレイ）/ バナナの皮（ブランク）
 
-   【払い出し率】300万回シミュレーションで約113%（目標の約114%どおり）。
-   odds は抽選順（7→BNA→リプレイ→リス→栗→どんぐり）の条件付き確率なので、
-   実測の出現率は表記より少しゆるくなる。調整したらデバッグ画面で測り直すこと。
+   実機の作りに合わせた点：
+   ・BET 1枚/2枚/3枚で有効ラインが 1本/3本/5本 に増える（国産パチスロは
+     3枚掛け5ラインが基本。1・2枚掛けは当選確率が落ちる）
+   ・成立した役は必ず4コマ以内で引き込む。「成立してるのに揃わない」制御はしない
+   ・ハズレのときはテンパイさせない。テンパイが出たらボーナスかチャンス目
+   ・図柄は7種（赤7/BNA/リス/栗/どんぐり/葉/皮）＝7・BAR・ベル・スイカ・
+     チェリー・リプレイ・ブランクに対応
    ============================================================ */
 const CONFIG = {
   startBanana: 500,
-  bet: 3,
   odds: { big: 280, bna: 400, leaf: 7.3, risu: 9, kuri: 50, dong: 35 },
   pay:  { big: 300, risuRound: 100, risu: 9, kuri: 10, dong: 3, diamond: 1000 },
+  /* BET枚数ごとの 有効ライン数 と 当選確率の倍率（3枚掛けが本来の確率） */
+  bets: { 1:{lines:1, mult:0.20}, 2:{lines:3, mult:0.45}, 3:{lines:5, mult:1.0} },
   risu: { keep: 0.50, stage2: 2, stage3: 4 },
-  gase: { lv1: 0.16, lv2: 0.045, lv3: 0.012 },
+  gase: { lv1: 0.16, lv2: 0.045 },
+  chanceme: 0.03,        // ハズレでもテンパイさせる「チャンス目」の割合
+  zenchouGames: 6,       // チャンス目のあと、予告が強くなるゲーム数
   tsukkomiEvery: 8,
   reelSpeed: 18,
   revealWait: 3500
@@ -24,7 +28,7 @@ const CONFIG = {
 /* ---- 図柄 ---- */
 const B7='B7', BNA='BNA', RISU='RISU', KURI='KURI', DONG='DONG', LEAF='LEAF', KAWA='KAWA';
 const SYMBOLS = {
-  [B7]:  {name:'赤7',       img:'b7'},
+  [B7]:  {name:'赤7',        img:'b7'},
   [BNA]: {name:'BNA',        img:'bna'},
   [RISU]:{name:'リス',       img:'risu'},
   [KURI]:{name:'栗',         img:'kuri'},
@@ -41,6 +45,21 @@ const STRIPS = [
   [RISU,KAWA,LEAF,DONG,RISU,KAWA,LEAF,KURI,RISU,KAWA,LEAF,B7,RISU,KAWA,LEAF,KURI,RISU,KAWA,LEAF,BNA,RISU]
 ];
 const N = STRIPS[0].length;
+const mod = (a,b) => ((a%b)+b)%b;
+const sym = (r,p) => STRIPS[r][mod(p,N)];
+/* 窓の 0=上段 1=中段 2=下段 */
+const win3 = (r,p) => [sym(r,p-1), sym(r,p), sym(r,p+1)];
+
+/* 有効ライン（窓の行番号で指定） */
+/* w = テンパイを避ける優先度。中段ほど目につくので強く避ける */
+const LINES = [
+  {n:'中段',     o:[1,1,1], w:100},
+  {n:'上段',     o:[0,0,0], w:24},
+  {n:'下段',     o:[2,2,2], w:24},
+  {n:'右下がり', o:[0,1,2], w:5},
+  {n:'右上がり', o:[2,1,0], w:5}
+];
+const PAYLINE = { [RISU]:'risu', [KURI]:'kuri' };
 
 const TSUKKOMI = [
   '自分の顔見てから出直してこい',
@@ -54,10 +73,11 @@ const TSUKKOMI = [
 ];
 
 /* ============================================================
-   抽選・配当
+   抽選
    ============================================================ */
-function draw(){
-  const h = x => Math.random() < 1/x;
+function draw(bet){
+  const m = CONFIG.bets[bet].mult;
+  const h = x => Math.random() < m/x;
   if(h(CONFIG.odds.big))  return B7;
   if(h(CONFIG.odds.bna))  return BNA;
   if(h(CONFIG.odds.leaf)) return LEAF;
@@ -76,11 +96,39 @@ function playRisuTime(){
   }
   return {gain, chain};
 }
-function simulate(spins){
+
+/* ============================================================
+   入賞判定（有効ライン分だけ見る）
+   ============================================================ */
+function evalStops(stops, nLines){
+  const res = {coins:0, replay:false, bonus:null, hits:[]};
+  const W = [0,1,2].map(r => win3(r, stops[r]));
+  const dongRows = new Set();
+  for(let i=0;i<nLines;i++){
+    const L = LINES[i];
+    const a=W[0][L.o[0]], b=W[1][L.o[1]], c=W[2][L.o[2]];
+    if(a===b && b===c){
+      if(a===B7){ res.bonus='BIG'; res.hits.push(i); }
+      else if(a===BNA){ res.bonus='RT'; res.hits.push(i); }
+      else if(a===LEAF){ res.replay=true; res.hits.push(i); }
+      else if(PAYLINE[a]){ res.coins += CONFIG.pay[PAYLINE[a]]; res.hits.push(i); }
+    }
+    if(a===DONG && !dongRows.has(L.o[0])){      // どんぐりは左リールのみ・行ごとに1回
+      dongRows.add(L.o[0]); res.coins += CONFIG.pay.dong; res.hits.push(i);
+    }
+  }
+  return res;
+}
+
+/* ============================================================
+   シミュレーション
+   ============================================================ */
+function simulate(spins, bet){
+  bet = bet || 3;
   let inB=0,out=0,big=0,bna=0,risu=0,kuri=0,dong=0,leaf=0,dia=0,maxChain=0,replay=false;
   for(let i=0;i<spins;i++){
-    if(replay) replay=false; else inB += CONFIG.bet;
-    const f = draw();
+    if(replay) replay=false; else inB += bet;
+    const f = draw(bet);
     if(f===B7){ out+=CONFIG.pay.big; big++; }
     else if(f===BNA){ const rt=playRisuTime(); out+=rt.gain; bna++;
       if(rt.chain>=CONFIG.risu.stage3) dia++;
@@ -91,7 +139,7 @@ function simulate(spins){
     else if(f===DONG){ out+=CONFIG.pay.dong; dong++; }
   }
   const r = c => c ? '1/'+Math.round(spins/c) : '—';
-  return {spins,inB,out,rtp:out/inB*100,big,bna,risu,kuri,dong,leaf,dia,maxChain,
+  return {spins,bet,inB,out,rtp:out/inB*100,big,bna,risu,kuri,dong,leaf,dia,maxChain,
     bigRate:r(big),bnaRate:r(bna),risuRate:r(risu),kuriRate:r(kuri),
     dongRate:r(dong),leafRate:r(leaf),diaRate:r(dia)};
 }
@@ -113,7 +161,6 @@ const BGM = (() => {
   };
   let ac=null, timer=null, step=0, nextT=0, cur='normal', on=true;
   const mid = n => 440 * Math.pow(2,(n-69)/12);
-
   function note(freq,t,dur,type,vol){
     const o=ac.createOscillator(), g=ac.createGain();
     o.type=type; o.frequency.value=freq;
@@ -147,7 +194,6 @@ const BGM = (() => {
     }catch(e){}
   }
   function stop(){ if(timer){ clearInterval(timer); timer=null; } }
-
   return {
     toggle(){ on=!on; if(on) resume(); else stop(); return on; },
     set(t){ if(TRACKS[t] && t!==cur){ cur=t; step=0; } },
@@ -156,7 +202,6 @@ const BGM = (() => {
   };
 })();
 
-/* ---- 効果音 ---- */
 let sfxAc=null;
 function sfx(freq,dur,type,vol){
   try{
@@ -175,22 +220,24 @@ function sfx(freq,dur,type,vol){
    画面
    ============================================================ */
 const $ = id => document.getElementById(id);
-const SAVE = 'banasuro.v2';
-const mod = (a,b) => ((a%b)+b)%b;
+const SAVE = 'banasuro.v3';
 
 const G = {
-  banana: CONFIG.startBanana, payout: 0,
+  banana: CONFIG.startBanana, payout: 0, bet: 3,
   spinning:false, locked:false, replay:false,
-  flag:null, lose:0, pending:null, revealTimer:null,
+  flag:null, line:0, chance:false, zenchou:0,
+  lose:0, pending:null, revealTimer:null,
   reels:[{pos:0},{pos:0},{pos:0}], target:[null,null,null],
   rt:null, bgm:true
 };
+const lineCount = () => CONFIG.bets[G.bet].lines;
 
-function save(){ try{ localStorage.setItem(SAVE, JSON.stringify({banana:G.banana,bgm:G.bgm})); }catch(e){} }
+function save(){ try{ localStorage.setItem(SAVE, JSON.stringify({banana:G.banana,bgm:G.bgm,bet:G.bet})); }catch(e){} }
 function load(){ try{
   const d=JSON.parse(localStorage.getItem(SAVE)||'null');
   if(d){ if(typeof d.banana==='number') G.banana=d.banana;
-         if(typeof d.bgm==='boolean') G.bgm=d.bgm; }
+         if(typeof d.bgm==='boolean') G.bgm=d.bgm;
+         if(d.bet===1||d.bet===2||d.bet===3) G.bet=d.bet; }
 }catch(e){} }
 
 function buildStrips(){
@@ -205,11 +252,35 @@ function render(){
   const ch=cellH();
   for(let r=0;r<3;r++) $('strip'+r).style.transform=`translateY(${-((G.reels[r].pos+N-1)*ch)}px)`;
 }
+
+/* ---- 有効ラインの描画 ---- */
+function drawLines(hits){
+  const n=lineCount(), W=300, H=216, b=H/6;
+  const pts = o => o.map((row,i)=>`${i*W/2},${b*(row*2+1)}`).join(' ');
+  let s='';
+  for(let i=0;i<5;i++){
+    const on=i<n, hit=hits&&hits.includes(i);
+    s+=`<polyline points="${pts(LINES[i].o)}" fill="none" stroke-linecap="round"
+        stroke="${hit?'#ffd451':(on?'rgba(255,90,90,.75)':'rgba(255,255,255,.07)')}"
+        stroke-width="${hit?5:(on?2.5:1.5)}"
+        ${hit?'filter="drop-shadow(0 0 6px #ffd451)"':''}/>`;
+  }
+  $('svgLines').innerHTML=s;
+}
+
 function ui(){
   $('credit').textContent=G.banana.toLocaleString('ja-JP');
   $('payout').textContent=G.payout.toLocaleString('ja-JP');
-  $('bet').disabled=G.spinning||G.locked||(G.banana<CONFIG.bet && !G.replay);
-  $('bet').innerHTML = G.replay ? 'リプレイ &nbsp;/&nbsp; START' : 'BET <b>3</b> &nbsp;/&nbsp; START';
+  const canBet = G.replay || G.banana>=G.bet;
+  $('bet').disabled=G.spinning||G.locked||!canBet;
+  $('bet').innerHTML = G.replay ? 'リプレイ &nbsp;/&nbsp; START'
+                                : `BET <b>${G.bet}</b> &nbsp;/&nbsp; START`;
+  for(const b of [1,2,3]){
+    const el=$('bet'+b);
+    el.classList.toggle('on', G.bet===b);
+    el.disabled = G.spinning||G.locked||G.replay;
+  }
+  $('lineInfo').textContent = `有効ライン ${lineCount()}本`;
   for(let i=0;i<3;i++){
     const live=G.spinning&&G.target[i]===null;
     $('stop'+i).disabled=!live;
@@ -225,6 +296,14 @@ function telop(t,small){ const e=$('telop'); e.textContent=t;
   e.className='telop'+(small?' small':''); void e.offsetWidth; e.classList.add('go'); }
 function peek(){ const a=$('actorIdle'); a.classList.remove('peek'); void a.offsetWidth; a.classList.add('peek'); }
 function cross(){ const a=$('actorCross'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
+function tsukkomi(){
+  const t=$('tsukkomi');
+  const w=$('actorIdle'); w.style.opacity='0';
+  setTimeout(()=>{ w.style.opacity=''; }, 3400);
+  $('tkText').textContent = TSUKKOMI[Math.floor(Math.random()*TSUKKOMI.length)];
+  t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
+  sfx(520,.07,'square',.05); setTimeout(()=>sfx(430,.09,'square',.05),110);
+}
 function mure(){
   const m=$('mure'); m.innerHTML='';
   for(let i=0;i<9;i++){
@@ -242,14 +321,6 @@ function mure(){
   setTimeout(()=>{ m.classList.remove('go'); m.innerHTML=''; },1900);
 }
 function cutin(){ const a=$('actorCutin'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
-function tsukkomi(){
-  const t=$('tsukkomi');
-  const w=$('actorIdle'); w.style.opacity='0';          // 歩いてるリスは一旦隠す
-  setTimeout(()=>{ w.style.opacity=''; }, 3400);
-  $('tkText').textContent = TSUKKOMI[Math.floor(Math.random()*TSUKKOMI.length)];
-  t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
-  sfx(520,.07,'square',.05); setTimeout(()=>sfx(430,.09,'square',.05),110);
-}
 
 function playYokoku(lv){
   if(lv>=1){ peek(); sfx(640,.08); }
@@ -259,25 +330,16 @@ function playYokoku(lv){
   if(lv>=5) setTimeout(()=>{ flash(); telop('次回、ダイヤモンドバナナ',true); sfx(1320,.3,'sine',.08); },1900);
 }
 function pickYokoku(f){
-  const r=Math.random();
+  const r=Math.random(), z=G.zenchou>0 ? 1.8 : 1;   // 前兆中は予告が強くなる
   if(f===B7)   return r<0.32 ? 5 : 4;
   if(f===BNA)  return r<0.5 ? 4 : 3;
-  if(f===KURI) return r<0.35 ? 2 : 1;
-  if(f===RISU) return r<0.12 ? 1 : 0;
-  if(f===DONG) return r<0.2 ? 1 : 0;
+  if(f===KURI) return r<0.35*z ? 2 : 1;
+  if(f===RISU) return r<0.12*z ? 1 : 0;
+  if(f===DONG) return r<0.2*z ? 1 : 0;
   if(f===LEAF) return 0;
-  if(r<CONFIG.gase.lv3) return 3;
-  if(r<CONFIG.gase.lv3+CONFIG.gase.lv2) return 2;
-  if(r<CONFIG.gase.lv3+CONFIG.gase.lv2+CONFIG.gase.lv1) return 1;
+  if(r<CONFIG.gase.lv2*z) return 2;
+  if(r<(CONFIG.gase.lv2+CONFIG.gase.lv1)*z) return 1;
   return 0;
-}
-function playBonusMovie(){
-  const v=$('bonusVid');
-  try{
-    v.currentTime=0; v.classList.add('show');
-    const p=v.play(); if(p&&p.catch) p.catch(()=>{});
-  }catch(e){}
-  setTimeout(()=>{ v.classList.remove('show'); try{ v.pause(); }catch(e){} }, 5000);
 }
 function rainBanana(n){
   const box=$('rain');
@@ -292,82 +354,123 @@ function rainBanana(n){
     box.appendChild(el); setTimeout(()=>el.remove(),4400);
   }
 }
-
-/* ---- ゲーム進行 ---- */
-function start(){
-  if(G.spinning||G.locked) return;
-  BGM.kick();
-  if(G.replay){ G.replay=false; }
-  else { if(G.banana<CONFIG.bet) return; G.banana-=CONFIG.bet; }
-  G.payout=0; save();
-  G.flag=draw(); G.spinning=true; G.target=[null,null,null];
-  $('reels').classList.remove('win');
-  sfx(420,.07,'square',.05);
-  ui();
-  playYokoku(pickYokoku(G.flag));
+function playBonusMovie(){
+  const v=$('bonusVid');
+  try{ v.currentTime=0; v.classList.add('show');
+       const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+  setTimeout(()=>{ v.classList.remove('show'); try{ v.pause(); }catch(e){} }, 5000);
 }
-function pickLoseSymbol(r){
-  const pool=[KAWA,KAWA,KAWA,LEAF,RISU,KURI,BNA,B7];
-  const placed=G.target.map((p,i)=>p===null?null:STRIPS[i][p]).filter(Boolean);
-  const isLast=G.target.filter(v=>v===null).length===1;
-  const forbid=(isLast&&placed.length===2&&placed[0]===placed[1])?placed[0]:null;
-  for(let i=0;i<40;i++){
-    const s=pool[Math.floor(Math.random()*pool.length)];
-    if(s===forbid) continue;
-    if(r===0&&s===DONG) continue;
-    if(!STRIPS[r].includes(s)) continue;
-    return s;
+
+/* ============================================================
+   リール制御
+   ============================================================ */
+/* 成立役を、狙ったラインのその行に引き込む */
+function pullStop(r, want, row){
+  const cur=Math.ceil(G.reels[r].pos);
+  for(let s=0;s<N;s++){
+    const p=mod(cur+s,N);
+    if(win3(r,p)[row]===want) return p;
   }
-  return forbid===KAWA?LEAF:KAWA;
+  return mod(cur,N);
+}
+/* ハズレ：入賞は絶対に作らない。テンパイも原則作らない
+   （チャンス目のときだけ、逆にテンパイする位置を選ぶ）              */
+function loseStop(r, wantTenpai){
+  const cur=Math.ceil(G.reels[r].pos);
+  const n=lineCount();
+  let best=null;
+  for(let s=0;s<N;s++){
+    const p=mod(cur+s,N);
+    const W=win3(r,p);
+    let bad=0, dead=false;
+    if(r===0){                                   // 左のどんぐりは払い出しになる
+      for(let i=0;i<n;i++) if(W[LINES[i].o[0]]===DONG){ dead=true; break; }
+    }
+    if(!dead) for(let i=0;i<n;i++){
+      const L=LINES[i];
+      const known=[];
+      for(let j=0;j<3;j++){
+        if(j===r) known.push(W[L.o[j]]);
+        else if(G.target[j]!==null) known.push(win3(j,G.target[j])[L.o[j]]);
+      }
+      if(known.length>=2 && known.every(x=>x===known[0])){
+        if(known.length===3){ dead=true; break; }  // 入賞は不可
+        bad += L.w;                                // 目につくラインほど重く避ける
+      }
+    }
+    if(dead) continue;
+    if(!wantTenpai && bad===0) return p;           // 滑りが最小の無難な位置
+    const score = (wantTenpai ? -bad : bad)*64 + s;
+    if(!best || score<best.score) best={score,p};
+  }
+  return best ? best.p : mod(cur,N);
 }
 function stopReel(r){
   if(!G.spinning||G.target[r]!==null) return;
-  let want;
-  if(G.flag===DONG) want = (r===0) ? DONG : pickLoseSymbol(r);
-  else want = G.flag || pickLoseSymbol(r);
-  const cur=Math.ceil(G.reels[r].pos);
-  let p=null;
-  for(let s=0;s<N;s++){ const q=mod(cur+s,N); if(STRIPS[r][q]===want){ p=q; break; } }
-  if(p===null) p=mod(cur,N);
+  const row = LINES[G.line].o[r];
+  let p;
+  if(G.flag===DONG)       p = (r===0) ? pullStop(r, DONG, row) : loseStop(r, false);
+  else if(G.flag)         p = pullStop(r, G.flag, row);
+  else                    p = loseStop(r, G.chance);
   G.target[r]=p;
   sfx(300+r*70,.06,'square',.05);
   ui();
 }
+
+/* ============================================================
+   ゲーム進行
+   ============================================================ */
+function start(){
+  if(G.spinning||G.locked) return;
+  BGM.kick();
+  if(G.replay){ G.replay=false; }
+  else { if(G.banana<G.bet) return; G.banana-=G.bet; }
+  G.payout=0; save();
+  G.flag=draw(G.bet);
+  G.line=Math.floor(Math.random()*lineCount());
+  G.chance = !G.flag && Math.random()<CONFIG.chanceme;
+  if(G.zenchou>0) G.zenchou--;
+  G.spinning=true; G.target=[null,null,null];
+  $('reels').classList.remove('win');
+  drawLines(null);
+  sfx(420,.07,'square',.05);
+  ui();
+  playYokoku(pickYokoku(G.flag));
+}
+
 function finish(){
   G.spinning=false;
-  const line=[0,1,2].map(r=>STRIPS[r][Math.round(G.reels[r].pos)]);
-  const same=(line[0]===line[1]&&line[1]===line[2])?line[0]:null;
+  const stops=[0,1,2].map(r=>Math.round(G.reels[r].pos));
+  const res=evalStops(stops, lineCount());
+  drawLines(res.hits.length?res.hits:null);
 
-  if(same===B7||same===BNA){
-    G.lose=0; G.locked=true; G.pending=same;
+  if(res.bonus){
+    G.lose=0; G.locked=true; G.pending=res.bonus;
     $('reels').classList.add('win');
     $('push').classList.add('show');
     sfx(900,.3,'sawtooth',.08);
     G.revealTimer=setTimeout(reveal,CONFIG.revealWait);
-  } else if(same===LEAF){
-    G.lose=0; G.replay=true; telop('リプレイ',true); sfx(700,.12);
-  } else if(same===RISU){
-    G.lose=0; G.payout=CONFIG.pay.risu; G.banana+=CONFIG.pay.risu; save();
-    telop(`リス ${CONFIG.pay.risu}本`,true); sfx(820,.1);
-  } else if(same===KURI){
-    G.lose=0; G.payout=CONFIG.pay.kuri; G.banana+=CONFIG.pay.kuri; save();
-    telop(`栗 ${CONFIG.pay.kuri}本`,true); sfx(880,.14);
-  } else if(line[0]===DONG){
-    G.lose=0; G.payout=CONFIG.pay.dong; G.banana+=CONFIG.pay.dong; save();
-    telop(`どんぐり ${CONFIG.pay.dong}本`,true); sfx(760,.1);
+  } else if(res.coins>0 || res.replay){
+    G.lose=0;
+    if(res.coins>0){ G.payout=res.coins; G.banana+=res.coins; save(); }
+    if(res.replay) G.replay=true;
+    const t=[res.coins>0?`${res.coins}本`:'', res.replay?'リプレイ':''].filter(Boolean).join(' / ');
+    telop(t,true); sfx(res.replay?700:850,.12);
   } else {
     G.lose++;
-    if(G.lose%CONFIG.tsukkomiEvery===0) tsukkomi();
+    if(G.chance){ G.zenchou=CONFIG.zenchouGames; telop('チャンス目',true); sfx(980,.2,'sawtooth',.07); }
+    else if(G.lose%CONFIG.tsukkomiEvery===0) tsukkomi();
   }
   ui(); checkEmpty();
 }
+
 function reveal(){
   if(!G.pending) return;
   clearTimeout(G.revealTimer);
   $('push').classList.remove('show');
   const kind=G.pending; G.pending=null;
   flash();
-  if(kind===B7){
+  if(kind==='BIG'){
     stage('bonus'); BGM.set('bonus');
     playBonusMovie();
     telop('ビッグバナナ');
@@ -381,7 +484,7 @@ function reveal(){
   }
   ui();
 }
-function checkEmpty(){ if(G.banana<CONFIG.bet&&!G.rt&&!G.locked&&!G.replay) $('emptyView').classList.add('show'); }
+function checkEmpty(){ if(G.banana<1&&!G.rt&&!G.locked&&!G.replay) $('emptyView').classList.add('show'); }
 
 /* ---- リスタイム ---- */
 function stageName(c){
@@ -440,13 +543,13 @@ function loop(now){
 /* ---- 配当表 ---- */
 function buildPayTable(){
   const rows=[
-    [art(B7),   '赤7',                     `ビッグバナナ 🍌${CONFIG.pay.big}本`],
-    [art(BNA),  'BNA（BAR）',              'リスタイム突入'],
-    [art(RISU), 'リス（ベル）',            `🍌${CONFIG.pay.risu}本`],
-    [art(KURI), '栗（スイカ）',            `🍌${CONFIG.pay.kuri}本`],
-    [art(DONG), 'どんぐり（チェリー）',    `左リールのみ 🍌${CONFIG.pay.dong}本`],
-    [art(LEAF), 'バナナの葉（リプレイ）',  '再遊技'],
-    [art(KAWA), 'バナナの皮（ブランク）',  'ハズレ'],
+    [art(B7),   '赤7',                    `ビッグバナナ 🍌${CONFIG.pay.big}本`],
+    [art(BNA),  'BNA（BAR）',             'リスタイム突入'],
+    [art(RISU), 'リス（ベル）',           `🍌${CONFIG.pay.risu}本`],
+    [art(KURI), '栗（スイカ）',           `🍌${CONFIG.pay.kuri}本`],
+    [art(DONG), 'どんぐり（チェリー）',   `左リールのみ 🍌${CONFIG.pay.dong}本`],
+    [art(LEAF), 'バナナの葉（リプレイ）', '再遊技'],
+    [art(KAWA), 'バナナの皮（ブランク）', 'ハズレ'],
     ['<img src="img/dia.png" alt="">',
       `ダイヤモンドバナナ（${CONFIG.risu.stage3}連チャン）`,
       `🍌${CONFIG.pay.diamond.toLocaleString('ja-JP')}本`]
@@ -459,9 +562,13 @@ load(); buildStrips(); buildPayTable();
 BGM.init(G.bgm);
 $('bgmBtn').textContent = G.bgm ? 'BGM ON' : 'BGM OFF';
 G.reels.forEach(r=>r.pos=Math.floor(Math.random()*N));
-render(); ui(); requestAnimationFrame(loop); checkEmpty();
+render(); drawLines(null); ui(); requestAnimationFrame(loop); checkEmpty();
 
 $('bet').addEventListener('click', start);
+for(const b of [1,2,3]) $('bet'+b).addEventListener('click',()=>{
+  if(G.spinning||G.locked||G.replay) return;
+  G.bet=b; save(); drawLines(null); ui(); sfx(560+b*60,.06,'square',.05);
+});
 for(let i=0;i<3;i++) $('stop'+i).addEventListener('click',()=>stopReel(i));
 $('push').addEventListener('click', reveal);
 $('rtBtn').addEventListener('click', rtRound);
@@ -487,14 +594,18 @@ document.querySelectorAll('[data-sim]').forEach(b=>
     const n=+b.dataset.sim;
     $('simOut').textContent=`${n.toLocaleString('ja-JP')}回 計算中…`;
     setTimeout(()=>{
-      const s=simulate(n);
+      const out=[1,2,3].map(bet=>{
+        const s=simulate(n,bet);
+        return `BET${bet}枚（${CONFIG.bets[bet].lines}ライン）  払い出し率 ${s.rtp.toFixed(1)}%`;
+      }).join('\n');
+      const s=simulate(n,3);
       $('simOut').textContent=
-`回数        ${s.spins.toLocaleString('ja-JP')}回
-投入        🍌${s.inB.toLocaleString('ja-JP')}本
-払い出し    🍌${s.out.toLocaleString('ja-JP')}本
-払い出し率  ${s.rtp.toFixed(1)}%
+`${n.toLocaleString('ja-JP')}回まわした結果
 
-バナナ7      ${s.bigRate}
+${out}
+
+── 3枚掛けの内訳 ──
+赤7          ${s.bigRate}
 BNA          ${s.bnaRate}
 リス         ${s.risuRate}
 栗           ${s.kuriRate}
