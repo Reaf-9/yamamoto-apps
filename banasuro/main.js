@@ -36,7 +36,8 @@ const SYMBOLS = {
   [LEAF]:{name:'バナナの葉', img:'leaf'},
   [KAWA]:{name:'バナナ',     img:'banana'}
 };
-const art = k => `<img src="img/${SYMBOLS[k].img}.png" alt="">`;
+const AV = '?v=5';   // 画像のキャッシュ更新用
+const art = k => `<img src="img/${SYMBOLS[k].img}.png${AV}" alt="">`;
 
 /* 21コマ×3リール */
 const STRIPS = [
@@ -309,7 +310,7 @@ function mure(){
   const m=$('mure'); m.innerHTML='';
   for(let i=0;i<9;i++){
     const w=document.createElement('div');
-    w.innerHTML='<img src="img/risu.png" alt="">';
+    w.innerHTML='<img src="img/risu.png'+AV+'" alt="">';
     const el=w.firstChild;
     el.style.position='absolute';
     el.style.width=el.style.height=(26+Math.random()*22)+'px';
@@ -346,7 +347,7 @@ function rainBanana(n){
   const box=$('rain');
   for(let i=0;i<n;i++){
     const w=document.createElement('div');
-    w.innerHTML='<img src="img/banana.png" alt="">';
+    w.innerHTML='<img src="img/banana.png'+AV+'" alt="">';
     const el=w.firstChild;
     el.style.left=(Math.random()*95)+'vw';
     el.style.animationDuration=(1.5+Math.random()*1.7)+'s';
@@ -551,7 +552,7 @@ function buildPayTable(){
     [art(DONG), 'どんぐり（チェリー）',   `左リールのみ 🍌${CONFIG.pay.dong}本`],
     [art(LEAF), 'バナナの葉（リプレイ）', '再遊技'],
     [art(KAWA), 'バナナ（ブランク）',     'ハズレ'],
-    ['<img src="img/dia.png" alt="">',
+    [`<img src="img/dia.png${AV}" alt="">`,
       `ダイヤモンドバナナ（${CONFIG.risu.stage3}連チャン）`,
       `🍌${CONFIG.pay.diamond.toLocaleString('ja-JP')}本`]
   ];
