@@ -36,7 +36,7 @@ const SYMBOLS = {
   [LEAF]:{name:'バナナの葉', img:'leaf'},
   [KAWA]:{name:'バナナ',     img:'banana'}
 };
-const AV = '?v=7';   // 画像のキャッシュ更新用
+const AV = '?v=8';   // 画像のキャッシュ更新用
 const art = k => `<img src="img/${SYMBOLS[k].img}.png${AV}" alt="">`;
 
 /* 21コマ×3リール */
