@@ -80,11 +80,11 @@ body{
   box-shadow:0 0 24px rgba(127,233,255,.8);}
 .scene-roll{position:absolute;left:0;right:0;bottom:0;height:72%;width:300%;display:flex;
   animation:roll 26s linear infinite;}
-.scene-roll i{flex:1 0 33.3333%;background:url(img/bg-forest.jpg) bottom/cover no-repeat;}
+.scene-roll i{flex:1 0 33.3333%;background:url(img/bg-forest.jpg?v=2) bottom/cover no-repeat;}
 .scene-roll i.flip{transform:scaleX(-1);}
 @keyframes roll{from{transform:translateX(0);}to{transform:translateX(-66.6667%);}}
-.lcd.valley .scene-roll i{background-image:url(img/bg-valley.jpg);}
-.lcd.cave   .scene-roll i{background-image:url(img/bg-cave.jpg);}
+.lcd.valley .scene-roll i{background-image:url(img/bg-valley.jpg?v=2);}
+.lcd.cave   .scene-roll i{background-image:url(img/bg-cave.jpg?v=2);}
 .lcd.bonus  .scene-roll{filter:saturate(1.5) hue-rotate(-18deg) brightness(1.08);}
 .lcd.rtfast .scene-roll{animation-duration:9s;}
 .sky{background:linear-gradient(180deg,#7fc9e8 0%,#bfe8c9 55%,#dff0c8 100%);}
