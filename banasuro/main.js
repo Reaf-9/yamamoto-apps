@@ -260,10 +260,11 @@ function drawLines(hits){
   let s='';
   for(let i=0;i<5;i++){
     const on=i<n, hit=hits&&hits.includes(i);
+    if(!on && !hit) continue;
     s+=`<polyline points="${pts(LINES[i].o)}" fill="none" stroke-linecap="round"
-        stroke="${hit?'#ffd451':(on?'rgba(255,90,90,.75)':'rgba(255,255,255,.07)')}"
-        stroke-width="${hit?5:(on?2.5:1.5)}"
-        ${hit?'filter="drop-shadow(0 0 6px #ffd451)"':''}/>`;
+        stroke="${hit?'#ffd451':'rgba(220,60,60,.22)'}"
+        stroke-width="${hit?5:1.6}"
+        ${hit?'filter="drop-shadow(0 0 7px #ffd451)"':''}/>`;
   }
   $('svgLines').innerHTML=s;
 }
