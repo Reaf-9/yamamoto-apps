@@ -307,14 +307,15 @@ body{
 
 /* ---------- ボーナスタイム（連打で枚数を取りきる）---------- */
 .bn{background:radial-gradient(circle at 50% 44%,#8e3a12,#110500 74%);overflow:hidden;}
-.bn-rays{position:absolute;width:170vmax;height:170vmax;pointer-events:none;
+.bn-rays{position:absolute;z-index:0;width:170vmax;height:170vmax;pointer-events:none;
   background:repeating-conic-gradient(from 0deg,rgba(255,205,110,.085) 0deg 4.5deg,transparent 4.5deg 9deg);
   animation:spin 18s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
-/* 中央を沈ませて文字を読みやすく */
-.bn::after{content:"";position:absolute;inset:0;pointer-events:none;
+/* 中央を沈ませて文字を読みやすく。中身より下に敷く */
+.bn::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;
   background:radial-gradient(ellipse 72% 46% at 50% 50%,
     rgba(0,0,0,.74),rgba(0,0,0,.28) 60%,transparent 80%);}
+.bn-head,.bn-gauge,.bn-num,.bn-hit,.bn-btn,.bn-note{z-index:2;}
 .bn-head{position:relative;font-size:34px;font-weight:900;letter-spacing:.04em;line-height:1.1;
   font-family:"Hiragino Sans","Yu Gothic",sans-serif;
   background:linear-gradient(180deg,#fff6cf,#ffc44d 52%,#ff8a1e);
