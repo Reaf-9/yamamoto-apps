@@ -244,6 +244,8 @@ function mure(){
 function cutin(){ const a=$('actorCutin'); a.classList.remove('go'); void a.offsetWidth; a.classList.add('go'); }
 function tsukkomi(){
   const t=$('tsukkomi');
+  const w=$('actorIdle'); w.style.opacity='0';          // 歩いてるリスは一旦隠す
+  setTimeout(()=>{ w.style.opacity=''; }, 3400);
   $('tkText').textContent = TSUKKOMI[Math.floor(Math.random()*TSUKKOMI.length)];
   t.classList.remove('go'); void t.offsetWidth; t.classList.add('go');
   sfx(520,.07,'square',.05); setTimeout(()=>sfx(430,.09,'square',.05),110);
