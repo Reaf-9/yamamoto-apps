@@ -306,12 +306,15 @@ body{
 .ovbtn.sm{padding:11px 16px;font-size:13px;}
 
 /* ---------- ボーナスタイム（連打で枚数を取りきる）---------- */
-.bn{background:radial-gradient(circle at 50% 34%,#a8471a,#1a0802 78%);overflow:hidden;}
+.bn{background:radial-gradient(circle at 50% 42%,#b24d1b,#140601 76%);overflow:hidden;}
 .bn-rays{position:absolute;width:170vmax;height:170vmax;pointer-events:none;
-  background:repeating-conic-gradient(from 0deg,rgba(255,215,120,.17) 0deg 7deg,transparent 7deg 14deg);
+  background:repeating-conic-gradient(from 0deg,rgba(255,215,120,.11) 0deg 7deg,transparent 7deg 14deg);
   animation:spin 15s linear infinite;}
 @keyframes spin{to{transform:rotate(360deg);}}
-.bn-head{position:relative;font-size:30px;font-weight:900;letter-spacing:.05em;
+/* 中央を少し沈ませて文字を読みやすく */
+.bn::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 58% 34% at 50% 50%,rgba(0,0,0,.52),transparent 70%);}
+.bn-head{position:relative;font-size:34px;font-weight:900;letter-spacing:.05em;
   color:#fff;-webkit-text-stroke:3px #7a2a00;
   text-shadow:0 0 22px rgba(255,160,40,.95),0 4px 0 rgba(0,0,0,.5);}
 .bn-gauge{position:relative;width:min(78vw,300px);height:15px;border-radius:9px;
