@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>バナナスロット</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="stage" class="stage">
+
+  <!-- 上部 -->
+  <header class="top">
+    <div class="count">
+      <span class="mark">🍌</span>
+      <strong id="banana">500</strong><span class="unit">本</span>
+    </div>
+    <div class="stagename" id="stagename">通常</div>
+  </header>
+
+  <!-- リール＋リス演出エリア -->
+  <div class="board">
+    <div class="reels" id="reels">
+      <div class="reel"><div class="strip" id="strip0"></div></div>
+      <div class="reel"><div class="strip" id="strip1"></div></div>
+      <div class="reel"><div class="strip" id="strip2"></div></div>
+      <div class="payline"></div>
+    </div>
+
+    <!-- リス演出エリア -->
+    <div class="risuzone" id="risuzone">
+      <div class="risu" id="risu">🐿️</div>
+      <div class="bubble" id="bubble"></div>
+    </div>
+  </div>
+
+  <!-- 結果表示 -->
+  <div class="result" id="result">レバーを叩いてスタート</div>
+
+  <!-- 下部 操作 -->
+  <div class="controls">
+    <button class="lever" id="lever">レバー（🍌3本）</button>
+    <div class="stops">
+      <button class="stop" id="stop0" disabled>左</button>
+      <button class="stop" id="stop1" disabled>中</button>
+      <button class="stop" id="stop2" disabled>右</button>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <button class="link" id="openDebug">デバッグ</button>
+    <button class="link" id="openHelp">配当表</button>
+  </footer>
+</div>
+
+<!-- バナナが降る演出用 -->
+<div class="rain" id="rain"></div>
+
+<!-- リスタイム画面 -->
+<div class="overlay risutime" id="risutimeView">
+  <div class="rt-stage" id="rtStage">入口の森</div>
+  <div class="rt-chain" id="rtChain">1連チャン</div>
+  <div class="rt-risu">🐿️</div>
+  <div class="rt-get" id="rtGet"></div>
+  <button class="rt-btn" id="rtBtn">木の実を集める</button>
+</div>
+
+<!-- ダイヤモンドバナナ ムービー -->
+<div class="overlay diamond" id="diamondView">
+  <div class="dia-risu">🐿️</div>
+  <div class="dia-banana">💎🍌</div>
+  <div class="dia-title">ダイヤモンドバナナ発見！</div>
+  <div class="dia-get">🍌 1,000本 獲得</div>
+  <button class="rt-btn" id="diaBtn">受け取る</button>
+</div>
+
+<!-- バナナ切れ -->
+<div class="overlay empty" id="emptyView">
+  <div class="empty-risu">🐿️</div>
+  <div class="empty-title">バナナ切れ</div>
+  <div class="empty-msg">皮まで食べたんか…</div>
+  <button class="rt-btn" id="resetBtn">500本もらって再開</button>
+</div>
+
+<!-- 配当表 -->
+<div class="overlay sheet" id="helpView">
+  <h2>配当表</h2>
+  <table id="payTable"></table>
+  <h2>リスタイム</h2>
+  <p class="note">リス揃いで突入。1回ごとにバナナを獲得し、継続率は約50%。2連チャンで「キノコの谷」、4連チャンで「ダイヤモンドの洞くつ」に到達すると、ダイヤモンドバナナボーナスがもらえます。</p>
+  <button class="rt-btn" data-close>閉じる</button>
+</div>
+
+<!-- デバッグ -->
+<div class="overlay sheet" id="debugView">
+  <h2>デバッグ</h2>
+  <p class="note">自動シミュレーションで払い出し率（投入に対する払い出しの割合）を実測します。</p>
+  <div class="dbg-row">
+    <button class="rt-btn small" data-sim="10000">1万回まわす</button>
+    <button class="rt-btn small" data-sim="100000">10万回まわす</button>
+  </div>
+  <pre id="simOut" class="simout">未実行</pre>
+  <div class="dbg-row">
+    <button class="rt-btn small" id="addBanana">🍌+500</button>
+    <button class="rt-btn small" id="clearSave">保存データを消す</button>
+  </div>
+  <button class="rt-btn" data-close>閉じる</button>
+</div>
+
+<script src="main.js"></script>
+</body>
+</html>
