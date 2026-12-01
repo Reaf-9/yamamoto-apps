@@ -3,109 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>バナナスロット</title>
+<title>バナスロ</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div id="stage" class="stage">
 
-  <!-- 上部 -->
-  <header class="top">
-    <div class="count">
-      <span class="mark">🍌</span>
-      <strong id="banana">500</strong><span class="unit">本</span>
+
+<div class="cabinet">
+
+  <!-- 上部パネル -->
+  <div class="toppanel">
+    <div class="lamps"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="logo"><span class="logo-b">バナ</span><span class="logo-s">スロ</span></div>
+  </div>
+
+  <!-- 液晶 -->
+  <div class="lcd" id="lcd">
+        <div class="scene"></div>
+
+    <!-- キャラ演出レイヤー -->
+    <div class="fx" id="fx">
+      <img class="actor idle" id="actorIdle" src="img/risu.png" alt="">
+      <img class="actor cross" id="actorCross" src="img/risu.png" alt="">
+      <div class="mure" id="mure"></div>
+      <img class="actor cutin" id="actorCutin" src="img/risu.png" alt="">
+      <div class="telop" id="telop"></div>
+      <div class="flash" id="flash"></div>
+      <div class="push" id="push"><div class="push-btn">PUSH</div></div>
     </div>
-    <div class="stagename" id="stagename">通常</div>
-  </header>
 
-  <!-- リール＋リス演出エリア -->
-  <div class="board">
-    <div class="reels" id="reels">
-      <div class="reel"><div class="strip" id="strip0"></div></div>
-      <div class="reel"><div class="strip" id="strip1"></div></div>
-      <div class="reel"><div class="strip" id="strip2"></div></div>
-      <div class="payline"></div>
-    </div>
+    <!-- ステージ名 -->
+    <div class="stagetag" id="stagetag">入口の森</div>
 
-    <!-- リス演出エリア -->
-    <div class="risuzone" id="risuzone">
-      <div class="risu" id="risu">🐿️</div>
-      <div class="bubble" id="bubble"></div>
+    <!-- リール -->
+    <div class="reelframe">
+      <div class="reels" id="reels">
+        <div class="reel"><div class="strip" id="strip0"></div></div>
+        <div class="reel"><div class="strip" id="strip1"></div></div>
+        <div class="reel"><div class="strip" id="strip2"></div></div>
+        <div class="line"></div>
+      </div>
     </div>
   </div>
 
-  <!-- 結果表示 -->
-  <div class="result" id="result">レバーを叩いてスタート</div>
-
-  <!-- 下部 操作 -->
-  <div class="controls">
-    <button class="lever" id="lever">レバー（🍌3本）</button>
-    <div class="stops">
-      <button class="stop" id="stop0" disabled>左</button>
-      <button class="stop" id="stop1" disabled>中</button>
-      <button class="stop" id="stop2" disabled>右</button>
+  <!-- 情報パネル -->
+  <div class="infobar">
+    <div class="meter">
+      <span class="lbl">CREDIT</span>
+      <b class="seg" id="credit">500</b>
+    </div>
+    <div class="meter get">
+      <span class="lbl">GET</span>
+      <b class="seg" id="payout">0</b>
     </div>
   </div>
 
-  <footer class="foot">
+  <!-- 操作パネル -->
+  <div class="panel">
+    <div class="stoprow">
+      <button class="sbtn" id="stop0" disabled><span></span></button>
+      <button class="sbtn" id="stop1" disabled><span></span></button>
+      <button class="sbtn" id="stop2" disabled><span></span></button>
+    </div>
+    <button class="betbtn" id="bet">BET <b>3</b> &nbsp;/&nbsp; START</button>
+  </div>
+
+  <div class="foot">
+    <button class="link" id="bgmBtn">BGM ON</button>
+    <button class="link" id="openHelp">配当</button>
     <button class="link" id="openDebug">デバッグ</button>
-    <button class="link" id="openHelp">配当表</button>
-  </footer>
+  </div>
 </div>
 
-<!-- バナナが降る演出用 -->
 <div class="rain" id="rain"></div>
 
-<!-- リスタイム画面 -->
-<div class="overlay risutime" id="risutimeView">
+<!-- リスタイム -->
+<div class="ov rt" id="rtView">
+  <div class="rt-head" id="rtHead">リスタイム</div>
   <div class="rt-stage" id="rtStage">入口の森</div>
-  <div class="rt-chain" id="rtChain">1連チャン</div>
-  <div class="rt-risu">🐿️</div>
+  <img class="rt-risu" src="img/risu.png" alt="">
   <div class="rt-get" id="rtGet"></div>
-  <button class="rt-btn" id="rtBtn">木の実を集める</button>
+  <button class="ovbtn" id="rtBtn">木の実を集める</button>
 </div>
 
-<!-- ダイヤモンドバナナ ムービー -->
-<div class="overlay diamond" id="diamondView">
-  <div class="dia-risu">🐿️</div>
-  <div class="dia-banana">💎🍌</div>
-  <div class="dia-title">ダイヤモンドバナナ発見！</div>
-  <div class="dia-get">🍌 1,000本 獲得</div>
-  <button class="rt-btn" id="diaBtn">受け取る</button>
+<!-- ダイヤモンドバナナ -->
+<div class="ov dia" id="diaView">
+  <div class="dia-rays"></div>
+  <img class="dia-b" src="img/dia.png" alt="">
+  <div class="dia-t">ダイヤモンドバナナ発見</div>
+  <div class="dia-g">🍌 1,000本</div>
+  <button class="ovbtn" id="diaBtn">受け取る</button>
 </div>
 
 <!-- バナナ切れ -->
-<div class="overlay empty" id="emptyView">
-  <div class="empty-risu">🐿️</div>
-  <div class="empty-title">バナナ切れ</div>
-  <div class="empty-msg">皮まで食べたんか…</div>
-  <button class="rt-btn" id="resetBtn">500本もらって再開</button>
+<div class="ov empty" id="emptyView">
+  <img class="em-risu" src="img/risu.png" alt="">
+  <div class="em-t">バナナ切れ</div>
+  <div class="em-m">皮まで食べたんか…</div>
+  <button class="ovbtn" id="resetBtn">500本もらって再開</button>
 </div>
 
-<!-- 配当表 -->
-<div class="overlay sheet" id="helpView">
-  <h2>配当表</h2>
+<!-- 配当 -->
+<div class="ov sheet" id="helpView">
+  <h2>図柄と配当</h2>
   <table id="payTable"></table>
-  <h2>リスタイム</h2>
-  <p class="note">リス揃いで突入。1回ごとにバナナを獲得し、継続率は約50%。2連チャンで「キノコの谷」、4連チャンで「ダイヤモンドの洞くつ」に到達すると、ダイヤモンドバナナボーナスがもらえます。</p>
-  <button class="rt-btn" data-close>閉じる</button>
+  <h2>予告演出</h2>
+  <table class="yk">
+    <tr><td><i class="dot w"></i>顔出し</td><td>リスがちょこっと覗く</td><td>弱</td></tr>
+    <tr><td><i class="dot b"></i>栗かかえ</td><td>栗を抱えて横切る</td><td>中</td></tr>
+    <tr><td><i class="dot g"></i>リスの群れ</td><td>画面を群れが横切る</td><td>強</td></tr>
+    <tr><td><i class="dot r"></i>カットイン</td><td>リスのアップ＋激アツ</td><td>激アツ</td></tr>
+    <tr><td><i class="dot v"></i>次回予告</td><td>次回、ダイヤモンドバナナ</td><td>濃厚</td></tr>
+  </table>
+  <p class="note">リスタイムは3ステージ。入口の森 → キノコの谷（2連）→ ダイヤモンドの洞くつ（4連）。洞くつ到達でダイヤモンドバナナボーナス。</p>
+  <button class="ovbtn" data-close>閉じる</button>
 </div>
 
 <!-- デバッグ -->
-<div class="overlay sheet" id="debugView">
+<div class="ov sheet" id="debugView">
   <h2>デバッグ</h2>
-  <p class="note">自動シミュレーションで払い出し率（投入に対する払い出しの割合）を実測します。</p>
-  <div class="dbg-row">
-    <button class="rt-btn small" data-sim="10000">1万回まわす</button>
-    <button class="rt-btn small" data-sim="100000">10万回まわす</button>
-  </div>
-  <pre id="simOut" class="simout">未実行</pre>
-  <div class="dbg-row">
-    <button class="rt-btn small" id="addBanana">🍌+500</button>
-    <button class="rt-btn small" id="clearSave">保存データを消す</button>
-  </div>
-  <button class="rt-btn" data-close>閉じる</button>
+  <div class="dbg"><button class="ovbtn sm" data-sim="10000">1万回</button>
+    <button class="ovbtn sm" data-sim="100000">10万回</button></div>
+  <pre id="simOut">未実行</pre>
+  <div class="dbg"><button class="ovbtn sm" id="addB">🍌+500</button>
+    <button class="ovbtn sm" id="clearSave">保存を消す</button></div>
+  <button class="ovbtn" data-close>閉じる</button>
 </div>
 
 <script src="main.js"></script>
