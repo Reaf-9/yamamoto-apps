@@ -22,7 +22,7 @@ const CONFIG = {
   zenchouGames: 6,       // チャンス目のあと、予告が強くなるゲーム数
   tsukkomiEvery: 8,
   reelSpeed: 18,
-  revealWait: 3500
+  revealWait: 2200        // ランプが光ってからボーナスに入るまで(ms)
 };
 
 /* ---- 図柄 ---- */
@@ -36,7 +36,7 @@ const SYMBOLS = {
   [LEAF]:{name:'バナナの葉', img:'leaf'},
   [KAWA]:{name:'バナナ',     img:'banana'}
 };
-const AV = '?v=6';   // 画像のキャッシュ更新用
+const AV = '?v=7';   // 画像のキャッシュ更新用
 const art = k => `<img src="img/${SYMBOLS[k].img}.png${AV}" alt="">`;
 
 /* 21コマ×3リール */
@@ -449,8 +449,8 @@ function finish(){
   if(res.bonus){
     G.lose=0; G.locked=true; G.pending=res.bonus;
     $('reels').classList.add('win');
-    $('push').classList.add('show');
-    sfx(900,.3,'sawtooth',.08);
+    $('lamp').classList.add('on');                 // ペカる
+    [0,140,280].forEach((d,i)=>setTimeout(()=>sfx(1046+i*130,.12,'square',.07),d));
     G.revealTimer=setTimeout(reveal,CONFIG.revealWait);
   } else if(res.coins>0 || res.replay){
     G.lose=0;
@@ -469,7 +469,7 @@ function finish(){
 function reveal(){
   if(!G.pending) return;
   clearTimeout(G.revealTimer);
-  $('push').classList.remove('show');
+  $('lamp').classList.remove('on');
   const kind=G.pending; G.pending=null;
   flash();
   if(kind==='BIG'){
@@ -572,7 +572,7 @@ for(const b of [1,2,3]) $('bet'+b).addEventListener('click',()=>{
   G.bet=b; save(); drawLines(null); ui(); sfx(560+b*60,.06,'square',.05);
 });
 for(let i=0;i<3;i++) $('stop'+i).addEventListener('click',()=>stopReel(i));
-$('push').addEventListener('click', reveal);
+$('lamp').addEventListener('click', reveal);
 $('rtBtn').addEventListener('click', rtRound);
 $('diaBtn').addEventListener('click',()=>{
   G.banana+=CONFIG.pay.diamond; G.payout+=CONFIG.pay.diamond; save();
