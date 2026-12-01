@@ -104,17 +104,19 @@ body{
 .actor.idle{left:12%;top:28%;opacity:1;width:60px;height:60px;
   animation:walk .62s ease-in-out infinite;}
 @keyframes walk{
-  0%,100%{transform:translateY(0) rotate(-3deg) scaleY(1);}
-  50%{transform:translateY(-6px) rotate(3deg) scaleY(1.04);}}
+  0%,100%{transform:scaleX(-1) translateY(0) rotate(3deg);}
+  50%{transform:scaleX(-1) translateY(-6px) rotate(-3deg);}}
 
 /* 弱：顔出し */
 .actor.idle.peek{animation:peek 1.2s ease-in-out;}
-@keyframes peek{0%{transform:translateX(-70px);}35%,65%{transform:translateX(0) scale(1.1);}100%{transform:translateX(-70px);}}
+@keyframes peek{0%{transform:scaleX(-1) translateX(70px);}
+  35%,65%{transform:scaleX(-1) translateX(0) scale(1.1);}
+  100%{transform:scaleX(-1) translateX(70px);}}
 
 /* 中：横切り */
 .actor.cross{right:-90px;top:24%;}
 .actor.cross.go{opacity:1;animation:cross 1.25s linear;}
-@keyframes cross{0%{transform:translateX(0);}100%{transform:translateX(-380px) rotate(-12deg);}}
+@keyframes cross{0%{transform:translateX(0);}100%{transform:translateX(-620px) rotate(-12deg);}}
 
 /* 強：群れ */
 .mure{position:absolute;inset:0;opacity:0;}
@@ -298,7 +300,9 @@ body{
 .dia-g{position:relative;font-size:28px;font-weight:900;color:var(--seg);}
 
 .empty{background:rgba(8,6,3,.96);}
-.em-risu{width:110px;height:110px;transform:rotate(180deg);opacity:.85;}
+.em-risu{width:120px;height:120px;transform:rotate(-14deg);opacity:.9;
+  animation:emSlump 2.6s ease-in-out infinite;}
+@keyframes emSlump{0%,100%{transform:rotate(-14deg) translateY(0);}50%{transform:rotate(-14deg) translateY(5px);}}
 .em-t{font-size:26px;font-weight:900;color:var(--seg);}
 .em-m{font-size:14px;color:#c9b183;}
 
