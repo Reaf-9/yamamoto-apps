@@ -24,7 +24,7 @@ const CONFIG = {
 /* ---- 図柄 ---- */
 const B7='B7', BNA='BNA', RISU='RISU', KURI='KURI', DONG='DONG', LEAF='LEAF', KAWA='KAWA';
 const SYMBOLS = {
-  [B7]:  {name:'バナナ7',    img:'b7'},
+  [B7]:  {name:'赤7',       img:'b7'},
   [BNA]: {name:'BNA',        img:'bna'},
   [RISU]:{name:'リス',       img:'risu'},
   [KURI]:{name:'栗',         img:'kuri'},
@@ -280,7 +280,8 @@ function playBonusMovie(){
 function rainBanana(n){
   const box=$('rain');
   for(let i=0;i<n;i++){
-    const w=document.createElement('div'); w.innerHTML=art(B7);
+    const w=document.createElement('div');
+    w.innerHTML='<img src="img/banana.png" alt="">';
     const el=w.firstChild;
     el.style.left=(Math.random()*95)+'vw';
     el.style.animationDuration=(1.5+Math.random()*1.7)+'s';
@@ -437,7 +438,7 @@ function loop(now){
 /* ---- 配当表 ---- */
 function buildPayTable(){
   const rows=[
-    [art(B7),   'バナナ7（赤7）',          `ビッグバナナ 🍌${CONFIG.pay.big}本`],
+    [art(B7),   '赤7',                     `ビッグバナナ 🍌${CONFIG.pay.big}本`],
     [art(BNA),  'BNA（BAR）',              'リスタイム突入'],
     [art(RISU), 'リス（ベル）',            `🍌${CONFIG.pay.risu}本`],
     [art(KURI), '栗（スイカ）',            `🍌${CONFIG.pay.kuri}本`],
