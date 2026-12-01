@@ -258,6 +258,14 @@ function pickYokoku(f){
   if(r<CONFIG.gase.lv3+CONFIG.gase.lv2+CONFIG.gase.lv1) return 1;
   return 0;
 }
+function playBonusMovie(){
+  const v=$('bonusVid');
+  try{
+    v.currentTime=0; v.classList.add('show');
+    const p=v.play(); if(p&&p.catch) p.catch(()=>{});
+  }catch(e){}
+  setTimeout(()=>{ v.classList.remove('show'); try{ v.pause(); }catch(e){} }, 5000);
+}
 function rainBanana(n){
   const box=$('rain');
   for(let i=0;i<n;i++){
@@ -347,11 +355,12 @@ function reveal(){
   flash();
   if(kind===B7){
     stage('bonus'); BGM.set('bonus');
+    playBonusMovie();
     telop('ビッグバナナ');
     G.payout=CONFIG.pay.big; G.banana+=CONFIG.pay.big; save();
     rainBanana(42);
     [0,180,340,520].forEach((d,i)=>setTimeout(()=>sfx(660+i*160,.2,'square',.07),d));
-    setTimeout(()=>{ stage(null); BGM.set('normal'); G.locked=false; ui(); checkEmpty(); },2600);
+    setTimeout(()=>{ stage(null); BGM.set('normal'); G.locked=false; ui(); checkEmpty(); },5200);
   } else {
     telop('リスタイム');
     setTimeout(startRisuTime,900);

@@ -126,6 +126,11 @@ body{
 .telop.small{font-size:19px;-webkit-text-stroke:2px #003a5e;
   text-shadow:0 0 14px rgba(0,180,255,.9);}
 
+/* 大当たりムービー */
+.bonusvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  opacity:0;transition:opacity .25s;pointer-events:none;background:#f7eec0;}
+.bonusvid.show{opacity:1;}
+
 /* フラッシュ */
 .flash{position:absolute;inset:0;background:#fff;opacity:0;}
 .flash.go{animation:fl .5s ease-out;}
